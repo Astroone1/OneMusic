@@ -5755,7 +5755,11 @@
 
             const allPrimaryTasks = [...primaryTasks, ...gdTasks];
 
-            const AGGREGATE_WINDOW_MS = 5000;
+            // 修正"明明有资源却搜不到":原 5s 聚合窗口远小于主源自身预算(12s),真正结果还
+            // 没来得及返回就被判定为"主源暂无结果",提前切入质量更差的相似推荐兜底,还会和仍在
+            // 跑的主搜索抢占同一网关连接/带宽。改为与主源预算对齐;各任务结果仍随到随上屏
+            // (见下方逐任务 .then() 渐进渲染),不受这个窗口影响,只是不再过早误判"没有"。
+            const AGGREGATE_WINDOW_MS = 12000;
             {
                 let finished = 0;
                 await new Promise((resolve) => {
@@ -6328,9 +6332,10 @@
                         title: m.name || m.title || '',
                         artist: m.artist || m.author || ''
                     };
-                    // 歌名完全对不上的(同关键词的别的歌)不入池:以前会被逐条校验、
-                    // 每条 1~8s,而且「校验通过」反而会播错歌。
-                    if (targetTitle && matchScore(c) < 50) return;
+                    // 修正"有资源但播放提示暂无音源":歌名匹配度低的候选不再直接丢弃
+                    // (常见于补ID失败、上游标题格式略有差异的歌)。仍然入池,排序由
+                    // compareCand 的 matchScore 兜底,只会排到强匹配候选之后,作为
+                    // "其它链都失败"时的最后尝试,不影响正常命中时的优先级。
                     pushAll([c]);
                 });
             }
@@ -6695,29 +6700,24 @@
             url = normalizeStreamUrl(url);
             if (isExpiredNeteaseCdnUrl(url)) return { ok: false, reason: 'expired' };
 
-            // 网关链:先解析成 CDN 直链(见「首播提速 v2」),<audio> 以 anonymous 直接播直链,
-            // 复用解析请求刚建好的连接,且此时 CDN 边缘已回源,首字节很快。
+            // 网关链:若已命中预热缓存的 CDN 直链,沿用旧逻辑直连秒播。
+            // 首播提速 v3(修正"首播很慢但切歌秒播"):未命中缓存时不再 await 解析完成才起播——
+            // 旧逻辑让 <audio> 干等一整轮网关解析请求(建连 + CDN 冷启动回源,实测 2~8s)才开始加载,
+            // 这正是"首播困难"的根因:解析和播放本可并行,却被串成了"先解析、再播放"。
+            // 现在改为:<audio> 直接播网关链(浏览器自动跟随302),解析/探测转入后台并行执行,
+            // 只用于回填 CDN 缓存(供下次秒播)与码率闸门,不再阻塞起播。
             let playUrl = url;
             let probeTask;
             if (isMetingGatewayUrl(url)) {
-                const t0 = Date.now();
-                const entry = await resolveGatewayUrl(url);
-                if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
-                if (entry && entry.url) {
-                    playUrl = entry.url;
-                    // 解析时已顺带探测码率;只有探测偶发失败才对直链补测(直链支持 Range,走热连接很快)
-                    probeTask = Promise.resolve(entry.probe).then(pr =>
+                const cachedEntry = getCachedCdnEntry(url);
+                if (cachedEntry && cachedEntry.url) {
+                    playUrl = cachedEntry.url;
+                    probeTask = Promise.resolve(cachedEntry.probe).then(pr =>
                         (pr && (pr.ok || !isTransientFailure(pr.reason))) ? pr : probeStreamBitrate(playUrl));
-                    timeoutMs = Math.max(6000, timeoutMs - (Date.now() - t0));
                 } else {
-                    const pr = entry && entry.probe ? await entry.probe : { ok: false, reason: 'probe_error' };
-                    if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
-                    // probe_error 可能是跨域被拦等 fetch 特有问题:回退为 <audio> 直接播网关链(旧逻辑)。
-                    // 其余(超时 / http 状态码)直接上报,由上层决定同链重试还是换链,不在这里再干等一轮。
-                    if (pr.reason !== 'probe_error') {
-                        return { ok: false, reason: pr.reason === 'probe_timeout' ? 'timeout' : (pr.reason || 'resolve_failed'), bitrate: pr.bitrate };
-                    }
-                    probeTask = Promise.resolve(pr);
+                    resolveGatewayUrl(url).catch(() => {}); // 后台预热缓存,不等待其完成
+                    playUrl = url;
+                    probeTask = probeStreamBitrate(url);
                 }
             } else {
                 probeTask = probeStreamBitrate(url);
