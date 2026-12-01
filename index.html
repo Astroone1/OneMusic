@@ -22,72 +22,72 @@
             --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono",
                          Consolas, "Liberation Mono", monospace;
 
-            /* 字号 · 5 级 */
+            /* 字号 · 5 级（极简留白：字号更大更舒展） */
             --fs-xs: 0.75rem;
             --fs-sm: 0.8125rem;
-            --fs-md: 0.9375rem;
-            --fs-lg: 1.0625rem;
-            --fs-xl: 1.375rem;
+            --fs-md: 1rem;
+            --fs-lg: 1.1875rem;
+            --fs-xl: 1.75rem;
 
             /* 字重 · 3 级（中文上限 600，避免合成伪粗体） */
             --fw-regular: 400;
             --fw-medium: 500;
             --fw-bold: 600;
 
-            /* 圆角 · 4 级 */
-            --r-sm: 8px;
-            --r-md: 12px;
-            --r-lg: 16px;
+            /* 圆角 · 4 级（极简留白：更小更克制） */
+            --r-sm: 4px;
+            --r-md: 6px;
+            --r-lg: 8px;
             --r-full: 999px;
 
-            /* 间距 · 5 级 */
+            /* 间距 · 5 级（更宽松的留白） */
             --sp-1: 4px;
             --sp-2: 8px;
-            --sp-3: 12px;
-            --sp-4: 16px;
-            --sp-5: 24px;
+            --sp-3: 14px;
+            --sp-4: 22px;
+            --sp-5: 36px;
 
             /* 版面最大宽度（顶栏 / 列表 / 播放栏统一） */
-            --page-max: 960px;
+            --page-max: 900px;
 
             /* 动效 */
             --ease: cubic-bezier(0.2, 0, 0.2, 1);
             --dur-fast: 120ms;
             --dur: 180ms;
 
-            /* 语义色 · 浅色 */
-            --bg: #f6f7f9;
+            /* 语义色 · 浅色（极简留白：纯白背景，弱化边框与阴影） */
+            --bg: #ffffff;
             --bg-elev: #ffffff;
-            --bg-sunken: #eef1f5;
-            --bg-hover: #f1f4f8;
-            --border: #e4e9f0;
-            --border-strong: #cdd7e3;
-            --text: #111827;
-            --text-2: #5b6779;
-            --text-3: #8794a6;
+            --bg-sunken: #f7f7f8;
+            --bg-hover: #f1f1f2;
+            --border: #eaeaec;
+            --border-strong: #d6d6da;
+            --text: #161616;
+            --text-2: #767676;
+            --text-3: #aaaaab;
 
-            --accent: #0b7fd4;
-            --accent-hover: #0a6fb9;
-            --accent-soft: #e8f3fd;
-            --accent-border: #b7dcf7;
+            --accent: #2b5cff;
+            --accent-hover: #1f46d6;
+            --accent-soft: #eef2ff;
+            --accent-border: #c7d2fe;
             --accent-contrast: #ffffff;
 
-            --danger: #e11d48;
-            --danger-soft: #fdf0f3;
-            --danger-border: #f8c6d2;
+            --danger: #e0245e;
+            --danger-soft: #fdeef3;
+            --danger-border: #f6c8d6;
             --danger-contrast: #ffffff;
 
-            --success: #0f9d6b;
-            --success-soft: #e9f8f2;
-            --success-border: #b3e6d3;
+            --success: #17895c;
+            --success-soft: #eaf7f1;
+            --success-border: #bfe6d4;
 
-            --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.05);
-            --shadow-2: 0 4px 16px rgba(16, 24, 40, 0.07);
-            --shadow-3: 0 12px 40px rgba(16, 24, 40, 0.13);
+            --shadow-1: none;
+            --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-3: 0 10px 30px rgba(0, 0, 0, 0.08);
 
-            --glass: rgba(255, 255, 255, 0.82);
+            --glass: rgba(255, 255, 255, 0.92);
             --mask: rgba(15, 23, 42, 0.42);
-            --track: #d8e0ea;
+            --track: #e7e7e9;
 
             color-scheme: light;
 
@@ -97,7 +97,7 @@
             --bg-card: var(--bg-elev);
             --bg-card-hover: var(--bg-hover);
             --accent-light: var(--accent-soft);
-            --accent-glow: rgba(11, 127, 212, 0.18);
+            --accent-glow: rgba(43, 92, 255, 0.18);
             --fav-red: var(--danger);
             --green: var(--success);
             --text-primary: var(--text);
@@ -142,13 +142,11 @@
             outline-offset: 2px;
         }
 
-        /* ---------- 顶栏 ---------- */
+        /* ---------- 顶栏（极简留白） ---------- */
         header {
             background: var(--glass);
-            backdrop-filter: blur(16px) saturate(180%);
-            -webkit-backdrop-filter: blur(16px) saturate(180%);
             border-bottom: 1px solid var(--border);
-            padding: var(--sp-3) var(--sp-4);
+            padding: var(--sp-4) var(--sp-4) var(--sp-3);
             z-index: 20;
             flex-shrink: 0;
         }
@@ -167,13 +165,13 @@
         .header-container {
             display: flex;
             flex-direction: column;
-            gap: var(--sp-3);
+            gap: var(--sp-4);
         }
 
         .header-top {
             display: flex;
             align-items: center;
-            gap: var(--sp-3);
+            gap: var(--sp-4);
             width: 100%;
         }
 
@@ -184,35 +182,43 @@
             flex-shrink: 0;
         }
 
+        /* Logo 字标重做：去掉旧的纯粗黑体，用「细 + 粗」两段对比做更现代的字标 */
         .brand-title {
+            display: inline-flex;
+            align-items: baseline;
             font-size: var(--fs-lg);
-            font-weight: var(--fw-bold);
-            letter-spacing: -0.01em;
-            color: var(--text);
+            letter-spacing: -0.02em;
             line-height: 1.2;
+        }
+
+        .brand-title .brand-base {
+            font-weight: var(--fw-regular);
+            color: var(--text-3);
+        }
+
+        .brand-title .brand-accent {
+            font-weight: var(--fw-regular);
+            color: var(--text-3);
         }
 
         .search-bar {
             display: flex;
             align-items: center;
             gap: var(--sp-1);
-            background: var(--bg-sunken);
-            border: 1px solid transparent;
-            border-radius: var(--r-full);
-            padding: 3px 4px 3px var(--sp-3);
+            background: transparent;
+            border: none;
+            border-bottom: 1.5px solid var(--border-strong);
+            border-radius: 0;
+            padding: 4px 2px;
             flex: 1;
-            max-width: 420px;
+            max-width: 380px;
             margin-left: auto;
             min-width: 0;
-            transition: background var(--dur) var(--ease),
-                        border-color var(--dur) var(--ease),
-                        box-shadow var(--dur) var(--ease);
+            transition: border-color var(--dur) var(--ease);
         }
 
         .search-bar:focus-within {
-            background: var(--bg-elev);
-            border-color: var(--accent-border);
-            box-shadow: 0 0 0 3px var(--accent-soft);
+            border-color: var(--text);
         }
 
         .search-input {
@@ -222,7 +228,7 @@
             background: transparent;
             border: none;
             color: var(--text);
-            padding: 5px 0;
+            padding: 6px 0;
             font-size: var(--fs-sm);
             font-family: inherit;
             outline: none;
@@ -233,33 +239,35 @@
         }
 
         .search-btn {
-            background: var(--accent);
-            color: var(--accent-contrast);
+            background: transparent;
+            color: var(--text);
             border: none;
-            padding: 6px 14px;
-            border-radius: var(--r-full);
+            padding: 6px 4px;
             font-size: var(--fs-sm);
             font-weight: var(--fw-medium);
             font-family: inherit;
             cursor: pointer;
             flex-shrink: 0;
             white-space: nowrap;
-            transition: background var(--dur-fast) var(--ease);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            transition: opacity var(--dur-fast) var(--ease);
         }
 
         .search-btn:hover {
-            background: var(--accent-hover);
+            opacity: 0.65;
         }
 
         
 
         .market-nav {
             display: flex;
-            gap: var(--sp-2);
+            gap: var(--sp-4);
             overflow-x: auto;
             scrollbar-width: none;
             width: 100%;
             padding-bottom: 1px;
+            border-bottom: 1px solid var(--border);
         }
 
         .market-nav::-webkit-scrollbar {
@@ -267,47 +275,46 @@
         }
 
         .tab-btn {
-            flex: 1;
-            min-width: 84px;
+            flex: none;
+            min-width: auto;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
             background: transparent;
-            color: var(--text-2);
-            border: 1px solid var(--border);
-            padding: 7px 10px;
-            border-radius: var(--r-md);
+            color: var(--text-3);
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 8px 2px;
+            border-radius: 0;
             font-size: var(--fs-sm);
             font-weight: var(--fw-medium);
             font-family: inherit;
             cursor: pointer;
             white-space: nowrap;
-            transition: background var(--dur-fast) var(--ease),
-                        color var(--dur-fast) var(--ease),
+            transition: color var(--dur-fast) var(--ease),
                         border-color var(--dur-fast) var(--ease);
         }
 
         .tab-btn:hover {
-            background: var(--bg-sunken);
             color: var(--text);
         }
 
         .tab-btn svg {
-            width: 15px;
-            height: 15px;
+            width: 14px;
+            height: 14px;
             flex-shrink: 0;
         }
 
         .tab-btn.active {
-            background: var(--accent);
-            color: var(--accent-contrast);
-            border-color: var(--accent);
+            background: transparent;
+            color: var(--text);
+            border-color: var(--text);
         }
 
         .tab-btn.fav-tab.active {
-            background: var(--danger);
-            color: var(--danger-contrast);
+            background: transparent;
+            color: var(--danger);
             border-color: var(--danger);
         }
 
@@ -317,7 +324,7 @@
         main {
             flex: 1;
             overflow-y: auto;
-            padding: var(--sp-4) var(--sp-4) 140px;
+            padding: var(--sp-5) var(--sp-4) 150px;
             max-width: calc(var(--page-max) + 2 * var(--sp-4));
             width: 100%;
             margin: 0 auto;
@@ -326,36 +333,38 @@
         }
 
         .banner-card {
-            background: var(--bg-elev);
-            border: 1px solid var(--border);
-            border-radius: var(--r-lg);
-            padding: var(--sp-3) var(--sp-4);
-            margin-bottom: var(--sp-3);
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid var(--border);
+            border-radius: 0;
+            padding: 0 0 var(--sp-4);
+            margin-bottom: var(--sp-4);
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            align-items: baseline;
             gap: var(--sp-3);
             flex-wrap: wrap;
         }
 
         .banner-info h2 {
-            font-size: var(--fs-lg);
+            font-size: var(--fs-xl);
             font-weight: var(--fw-bold);
+            letter-spacing: -0.02em;
             color: var(--text);
         }
 
         .banner-actions {
             display: flex;
-            gap: var(--sp-2);
+            gap: var(--sp-3);
             align-items: center;
             flex-wrap: wrap;
             position: relative;
         }
 
         .sub-source-select {
-            background: var(--bg-sunken);
+            background: transparent;
             color: var(--text);
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
             padding: 7px 10px;
             border-radius: var(--r-sm);
             font-size: var(--fs-sm);
@@ -368,32 +377,32 @@
         }
 
         .sub-source-select:hover {
-            border-color: var(--border-strong);
+            border-color: var(--text-2);
         }
 
         .play-all-btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: var(--accent);
-            color: var(--accent-contrast);
+            background: var(--text);
+            color: var(--bg);
             border: none;
-            padding: 8px 14px;
-            border-radius: var(--r-sm);
+            padding: 9px 18px;
+            border-radius: var(--r-full);
             font-weight: var(--fw-medium);
             font-size: var(--fs-sm);
             font-family: inherit;
             cursor: pointer;
-            transition: background var(--dur-fast) var(--ease);
+            transition: opacity var(--dur-fast) var(--ease);
         }
 
         .play-all-btn:hover {
-            background: var(--accent-hover);
+            opacity: 0.8;
         }
 
         .play-all-btn svg {
-            width: 13px;
-            height: 13px;
+            width: 12px;
+            height: 12px;
             fill: currentColor;
             flex-shrink: 0;
         }
@@ -403,11 +412,11 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: var(--bg-sunken);
-            color: var(--text);
-            border: 1px solid var(--border);
-            padding: 7px 13px;
-            border-radius: var(--r-sm);
+            background: transparent;
+            color: var(--text-2);
+            border: 1px solid var(--border-strong);
+            padding: 8px 16px;
+            border-radius: var(--r-full);
             font-size: var(--fs-sm);
             font-weight: var(--fw-medium);
             font-family: inherit;
@@ -419,14 +428,14 @@
 
         .fm-btn:hover {
             background: var(--bg-hover);
-            border-color: var(--border-strong);
+            border-color: var(--text-2);
         }
 
         .fm-btn:disabled { opacity: .6; cursor: wait; }
 
         .fm-btn svg {
-            width: 14px;
-            height: 14px;
+            width: 13px;
+            height: 13px;
             display: block;
             flex-shrink: 0;
         }
@@ -440,11 +449,11 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: var(--bg-sunken);
+            background: transparent;
             color: var(--text-2);
-            border: 1px solid var(--border);
-            padding: 7px 12px;
-            border-radius: var(--r-sm);
+            border: 1px solid var(--border-strong);
+            padding: 8px 14px;
+            border-radius: var(--r-full);
             font-size: var(--fs-sm);
             font-weight: var(--fw-medium);
             font-family: inherit;
@@ -460,8 +469,8 @@
         }
 
         .cloud-trigger-btn svg {
-            width: 16px;
-            height: 16px;
+            width: 15px;
+            height: 15px;
             fill: currentColor;
             flex-shrink: 0;
         }
@@ -520,14 +529,15 @@
         .song-list {
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 0;
         }
 
         .song-item {
             background: transparent;
-            border: 1px solid transparent;
-            border-radius: var(--r-md);
-            padding: 8px 10px;
+            border: none;
+            border-bottom: 1px solid var(--border);
+            border-radius: 0;
+            padding: 14px 2px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -538,13 +548,12 @@
         }
 
         .song-item:hover {
-            background: var(--bg-elev);
-            border-color: var(--border);
+            background: var(--bg-hover);
         }
 
         .song-item.active {
-            background: var(--accent-soft);
-            border-color: var(--accent-border);
+            background: transparent;
+            border-bottom-color: var(--text);
         }
 
         .song-left {
@@ -556,10 +565,10 @@
         }
 
         .rank {
-            width: 22px;
+            width: 20px;
             text-align: center;
             font-family: var(--font-mono);
-            font-weight: var(--fw-medium);
+            font-weight: var(--fw-regular);
             font-size: var(--fs-xs);
             color: var(--text-3);
             flex-shrink: 0;
@@ -567,8 +576,8 @@
         }
 
         .cover {
-            width: 40px;
-            height: 40px;
+            width: 44px;
+            height: 44px;
             border-radius: var(--r-sm);
             object-fit: cover;
             background: var(--bg-sunken);
@@ -578,7 +587,7 @@
         .meta {
             display: flex;
             flex-direction: column;
-            gap: 1px;
+            gap: 2px;
             min-width: 0;
             flex: 1;
         }
@@ -603,7 +612,7 @@
         .song-right {
             display: flex;
             align-items: center;
-            gap: var(--sp-1);
+            gap: var(--sp-3);
             flex-shrink: 0;
         }
 
@@ -611,23 +620,23 @@
             font-size: var(--fs-xs);
             padding: 2px 8px;
             border-radius: var(--r-full);
-            background: var(--bg-sunken);
-            color: var(--text-2);
-            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-3);
+            border: 1px solid var(--border-strong);
             white-space: nowrap;
         }
 
         .badge.full-verified {
             color: var(--success);
             border-color: var(--success-border);
-            background: var(--success-soft);
+            background: transparent;
         }
 
         .fav-btn {
             background: transparent;
             border: none;
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
             display: grid;
             place-items: center;
             cursor: pointer;
@@ -639,7 +648,7 @@
         }
 
         .fav-btn:hover {
-            background: var(--bg-sunken);
+            background: transparent;
             color: var(--danger);
         }
 
@@ -662,15 +671,13 @@
         .fav-btn.is-fav .ico-heart { display: none; }
         .fav-btn.is-fav .ico-heart-fill { display: block; }
 
-        /* ---------- 底部播放栏 ---------- */
+        /* ---------- 底部播放栏（极简留白） ---------- */
         .player-bar {
             position: fixed;
             bottom: 0;
             left: 0;
             right: 0;
             background: var(--glass);
-            backdrop-filter: blur(20px) saturate(180%);
-            -webkit-backdrop-filter: blur(20px) saturate(180%);
             border-top: 1px solid var(--border);
             padding: var(--sp-2) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
             z-index: 35;
@@ -695,7 +702,7 @@
         .progress-bar {
             flex: 1;
             min-width: 50px;
-            height: 4px;
+            height: 2px;
             -webkit-appearance: none;
             appearance: none;
             background: var(--track);
@@ -706,12 +713,11 @@
 
         .progress-bar::-webkit-slider-thumb {
             -webkit-appearance: none;
-            width: 12px;
-            height: 12px;
+            width: 11px;
+            height: 11px;
             border-radius: 50%;
-            background: var(--accent);
+            background: var(--text);
             border: 2px solid var(--bg-elev);
-            box-shadow: var(--shadow-1);
             cursor: pointer;
             transition: transform var(--dur-fast) var(--ease);
         }
@@ -721,16 +727,16 @@
         }
 
         .progress-bar::-moz-range-thumb {
-            width: 12px;
-            height: 12px;
+            width: 11px;
+            height: 11px;
             border-radius: 50%;
-            background: var(--accent);
+            background: var(--text);
             border: 2px solid var(--bg-elev);
             cursor: pointer;
         }
 
         .progress-bar::-moz-range-track {
-            height: 4px;
+            height: 2px;
             background: var(--track);
             border-radius: var(--r-full);
         }
@@ -748,20 +754,18 @@
         .volume-btn {
             background: transparent;
             border: none;
-            width: 26px;
-            height: 26px;
+            width: 24px;
+            height: 24px;
             display: grid;
             place-items: center;
             cursor: pointer;
             border-radius: var(--r-full);
             color: var(--text-2);
-            transition: color var(--dur-fast) var(--ease),
-                        background var(--dur-fast) var(--ease);
+            transition: color var(--dur-fast) var(--ease);
         }
 
         .volume-btn:hover {
             color: var(--text);
-            background: var(--bg-sunken);
         }
 
         .volume-btn svg {
@@ -776,7 +780,7 @@
 
         .volume-bar {
             width: 72px;
-            height: 4px;
+            height: 2px;
             -webkit-appearance: none;
             appearance: none;
             background: var(--track);
@@ -787,8 +791,8 @@
 
         .volume-bar::-webkit-slider-thumb {
             -webkit-appearance: none;
-            width: 11px;
-            height: 11px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
             background: var(--text-2);
             border: none;
@@ -796,8 +800,8 @@
         }
 
         .volume-bar::-moz-range-thumb {
-            width: 11px;
-            height: 11px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
             background: var(--text-2);
             border: none;
@@ -805,7 +809,7 @@
         }
 
         .volume-bar::-moz-range-track {
-            height: 4px;
+            height: 2px;
             background: var(--track);
             border-radius: var(--r-full);
         }
@@ -824,13 +828,13 @@
             min-width: 0;
             flex: 1;
             cursor: pointer;
-            border-radius: var(--r-md);
+            border-radius: var(--r-sm);
             padding: 2px;
-            transition: background var(--dur-fast) var(--ease);
+            transition: opacity var(--dur-fast) var(--ease);
         }
 
         .np-left:hover {
-            background: var(--bg-sunken);
+            opacity: 0.7;
         }
 
         .np-cover {
@@ -874,7 +878,7 @@
             border: 1px solid var(--border-strong);
             border-radius: 6px;
             background: var(--bg-elev);
-            color: var(--accent);
+            color: var(--text);
             font-size: 11px;
             line-height: 1.25;
             cursor: pointer;
@@ -885,32 +889,31 @@
         .np-controls {
             display: flex;
             align-items: center;
-            gap: var(--sp-1);
+            gap: var(--sp-2);
             flex-shrink: 0;
         }
 
         .ctrl-btn {
             background: transparent;
             border: none;
-            color: var(--text-2);
-            width: 34px;
-            height: 34px;
+            color: var(--text-3);
+            width: 30px;
+            height: 30px;
             border-radius: var(--r-full);
             display: grid;
             place-items: center;
             cursor: pointer;
-            transition: background var(--dur-fast) var(--ease),
-                        color var(--dur-fast) var(--ease);
+            transition: color var(--dur-fast) var(--ease);
         }
 
         .ctrl-btn:hover {
-            background: var(--bg-sunken);
+            background: transparent;
             color: var(--text);
         }
 
         .ctrl-btn svg {
-            width: 17px;
-            height: 17px;
+            width: 16px;
+            height: 16px;
             display: block;
         }
 
@@ -921,7 +924,7 @@
 
         .ctrl-btn.is-single,
         .ctrl-btn.is-shuffle {
-            color: var(--accent);
+            color: var(--text);
         }
 
         .ctrl-btn.is-single > .ico-repeat,
@@ -934,7 +937,7 @@
             width: 42px;
             height: 42px;
             border-radius: 50%;
-            background: var(--accent);
+            background: var(--text);
             border: none;
             display: grid;
             place-items: center;
@@ -942,11 +945,11 @@
             padding: 0;
             margin: 0 2px;
             transition: transform var(--dur-fast) var(--ease),
-                        background var(--dur-fast) var(--ease);
+                        opacity var(--dur-fast) var(--ease);
         }
 
         .play-pause-circle:hover {
-            background: var(--accent-hover);
+            opacity: 0.8;
         }
 
         .play-pause-circle:active {
@@ -954,15 +957,15 @@
         }
 
         .play-pause-circle svg {
-            width: 19px;
-            height: 19px;
-            fill: var(--accent-contrast);
+            width: 17px;
+            height: 17px;
+            fill: var(--bg);
             display: block;
         }
 
         .skip-btn-circle {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
             background: transparent;
             border: none;
@@ -970,14 +973,13 @@
             place-items: center;
             cursor: pointer;
             padding: 0;
-            color: var(--text-2);
-            transition: background var(--dur-fast) var(--ease),
-                        color var(--dur-fast) var(--ease);
+            color: var(--text);
+            transition: opacity var(--dur-fast) var(--ease);
         }
 
         .skip-btn-circle:hover {
-            background: var(--bg-sunken);
-            color: var(--text);
+            background: transparent;
+            opacity: 0.6;
         }
 
         .skip-btn-circle svg {
@@ -1010,7 +1012,7 @@
         }
 
         .lyric-header {
-            margin: 0 auto var(--sp-3);
+            margin: 0 auto var(--sp-4);
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -1036,8 +1038,8 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            background: var(--bg-sunken);
-            border: 1px solid var(--border);
+            background: transparent;
+            border: 1px solid var(--border-strong);
             color: var(--text-2);
             padding: 6px 12px;
             border-radius: var(--r-full);
@@ -1045,13 +1047,14 @@
             font-weight: var(--fw-medium);
             font-family: inherit;
             cursor: pointer;
-            transition: background var(--dur-fast) var(--ease),
-                        color var(--dur-fast) var(--ease);
+            transition: color var(--dur-fast) var(--ease),
+                        border-color var(--dur-fast) var(--ease);
         }
 
         .lyric-close-btn:hover {
-            background: var(--bg-hover);
+            background: transparent;
             color: var(--text);
+            border-color: var(--text);
         }
 
         .lyric-close-btn svg {
@@ -1082,15 +1085,16 @@
         .lyric-big-cover {
             width: 220px;
             height: 220px;
-            border-radius: var(--r-lg);
+            border-radius: var(--r-md);
             object-fit: cover;
-            box-shadow: var(--shadow-3);
+            box-shadow: var(--shadow-2);
             background: var(--bg-sunken);
         }
 
         .lyric-song-title {
             font-size: var(--fs-lg);
             font-weight: var(--fw-bold);
+            letter-spacing: -0.02em;
             color: var(--text);
         }
 
@@ -2768,6 +2772,295 @@
         }
     </style>
 
+    <!-- ============================================================
+         极简留白 · 最终主题层
+         位置必须最后：覆盖前面所有历史主题层（editorial / v3 / v4 / v6 / v7）
+         ============================================================ -->
+    <style id="onemusic-minimal-final">
+      :root {
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+                     "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+                     "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC",
+                     "Helvetica Neue", Arial, sans-serif;
+        --fs-xs: 0.75rem;
+        --fs-sm: 0.8125rem;
+        --fs-md: 1rem;
+        --fs-lg: 1.1875rem;
+        --fs-xl: 1.75rem;
+        --fw-regular: 400;
+        --fw-medium: 500;
+        --fw-bold: 600;
+        --r-sm: 4px;
+        --r-md: 6px;
+        --r-lg: 8px;
+        --r-full: 999px;
+        --sp-1: 4px;
+        --sp-2: 8px;
+        --sp-3: 14px;
+        --sp-4: 22px;
+        --sp-5: 36px;
+        --page-max: 900px;
+        --bg: #ffffff;
+        --bg-elev: #ffffff;
+        --bg-sunken: #f7f7f8;
+        --bg-hover: #f1f1f2;
+        --border: #eaeaec;
+        --border-strong: #d6d6da;
+        --text: #161616;
+        --text-2: #767676;
+        --text-3: #aaaaab;
+        --accent: #2b5cff;
+        --accent-hover: #1f46d6;
+        --accent-soft: #eef2ff;
+        --accent-border: #c7d2fe;
+        --accent-contrast: #ffffff;
+        --danger: #e0245e;
+        --danger-soft: #fdeef3;
+        --danger-border: #f6c8d6;
+        --danger-contrast: #ffffff;
+        --success: #17895c;
+        --success-soft: #eaf7f1;
+        --success-border: #bfe6d4;
+        --shadow-1: none;
+        --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.05);
+        --shadow-3: 0 10px 30px rgba(0, 0, 0, 0.08);
+        --glass: rgba(255, 255, 255, 0.92);
+        --mask: rgba(15, 23, 42, 0.42);
+        --track: #e7e7e9;
+        color-scheme: light;
+      }
+
+      /* ---------- 基础 ---------- */
+      html body {
+        background: var(--bg) !important;
+        color: var(--text) !important;
+        font-family: var(--font-sans) !important;
+      }
+
+      /* ---------- 顶栏 ---------- */
+      header {
+        background: var(--glass) !important;
+        border-bottom: 1px solid var(--border) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        padding: 22px 22px 14px !important;
+      }
+      .header-container { gap: 18px !important; }
+      .brand-title {
+        font-size: 1.1875rem !important;
+        font-weight: 400 !important;
+        letter-spacing: -0.02em !important;
+      }
+      .brand-title .brand-base { font-weight: 400 !important; color: var(--text-3) !important; }
+      .brand-title .brand-accent { font-weight: 400 !important; color: var(--text-3) !important; }
+
+      /* 搜索：下划线式，去掉胶囊底 */
+      .search-bar {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1.5px solid var(--border-strong) !important;
+        border-radius: 0 !important;
+        padding: 4px 2px !important;
+        box-shadow: none !important;
+      }
+      .search-bar:focus-within {
+        background: transparent !important;
+        border-bottom-color: var(--text) !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+      .search-btn {
+        background: transparent !important;
+        color: var(--text) !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 6px 4px !important;
+        text-decoration: underline !important;
+        text-underline-offset: 3px !important;
+      }
+      .search-btn:hover { background: transparent !important; color: var(--text) !important; opacity: .65 !important; }
+
+      /* 标签：文字下划线式，覆盖 v3 的等分方块 */
+      .market-nav {
+        display: flex !important;
+        grid-template-columns: none !important;
+        gap: 22px !important;
+        border-bottom: 1px solid var(--border) !important;
+        padding-bottom: 0 !important;
+        overflow-x: auto !important;
+      }
+      .market-nav.has-search { grid-template-columns: none !important; }
+      .market-nav .tab-btn {
+        flex: none !important;
+        width: auto !important;
+        min-width: auto !important;
+        background: transparent !important;
+        color: var(--text-3) !important;
+        border: none !important;
+        border-bottom: 2px solid transparent !important;
+        border-radius: 0 !important;
+        padding: 8px 2px !important;
+        gap: 6px !important;
+        font-size: .8125rem !important;
+      }
+      .market-nav .tab-btn:hover { background: transparent !important; color: var(--text) !important; }
+      .market-nav .tab-btn.active {
+        background: transparent !important;
+        color: var(--text) !important;
+        border-bottom-color: var(--text) !important;
+      }
+      .market-nav .tab-btn.fav-tab.active {
+        background: transparent !important;
+        color: var(--danger) !important;
+        border-bottom-color: var(--danger) !important;
+      }
+
+      /* ---------- 主区 ---------- */
+      main { padding: 36px 22px 150px !important; }
+
+      /* 横幅：基线对齐 + 底部细线，去掉卡片 */
+      .banner-card {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid var(--border) !important;
+        border-radius: 0 !important;
+        padding: 0 0 22px !important;
+        margin-bottom: 22px !important;
+        align-items: baseline !important;
+        box-shadow: none !important;
+      }
+      .banner-info h2 {
+        font-family: var(--font-sans) !important;
+        font-size: 1.75rem !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.02em !important;
+        color: var(--text) !important;
+      }
+      .play-all-btn {
+        background: var(--text) !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-radius: 999px !important;
+        padding: 9px 18px !important;
+        font-size: .8125rem !important;
+      }
+      .play-all-btn:hover { background: var(--text) !important; opacity: .8 !important; }
+      .fm-btn, .cloud-trigger-btn {
+        background: transparent !important;
+        color: var(--text-2) !important;
+        border: 1px solid var(--border-strong) !important;
+        border-radius: 999px !important;
+      }
+      .fm-btn:hover, .cloud-trigger-btn:hover {
+        background: var(--bg-hover) !important;
+        border-color: var(--text-2) !important;
+      }
+
+      /* 歌曲列表：分隔线式，去掉卡片和首行顶线 */
+      .song-list { gap: 0 !important; }
+      .song-item {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid var(--border) !important;
+        border-radius: 0 !important;
+        padding: 14px 2px !important;
+        box-shadow: none !important;
+      }
+      .song-item:first-child { border-top: none !important; }
+      .song-item:hover { background: var(--bg-hover) !important; }
+      .song-item.active {
+        background: transparent !important;
+        border-bottom-color: var(--text) !important;
+      }
+      .cover { width: 44px !important; height: 44px !important; border-radius: 4px !important; }
+      .title { font-size: 1rem !important; font-weight: 500 !important; letter-spacing: 0 !important; }
+      .artist { font-size: .8125rem !important; color: var(--text-2) !important; }
+      .badge {
+        background: transparent !important;
+        border: 1px solid var(--border-strong) !important;
+        color: var(--text-3) !important;
+      }
+      .badge.full-verified {
+        background: transparent !important;
+        color: var(--success) !important;
+        border-color: var(--success-border) !important;
+      }
+      .fav-btn { border-radius: 999px !important; }
+
+      /* ---------- 底部播放栏 ---------- */
+      .player-bar {
+        background: #ffffff !important;
+        border-top: 1px solid var(--border) !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        padding: 8px 22px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+      .player-bar .progress-wrap { color: var(--text-3) !important; }
+      .player-bar .progress-bar { height: 2px !important; background: var(--track) !important; }
+      .player-bar .progress-bar::-webkit-slider-thumb { background: var(--text) !important; border: 2px solid #fff !important; }
+      .player-bar .progress-bar::-moz-range-thumb { background: var(--text) !important; border: 2px solid #fff !important; }
+      .player-bar .volume-bar { height: 2px !important; background: var(--track) !important; }
+      .player-bar .volume-bar::-webkit-slider-thumb { background: var(--text-2) !important; }
+      .player-bar .volume-bar::-moz-range-thumb { background: var(--text-2) !important; }
+      .player-bar .np-cover { border-radius: 4px !important; border-color: var(--border) !important; }
+      .player-bar .np-title { font-size: .8125rem !important; font-weight: 500 !important; color: var(--text) !important; }
+      .player-bar .np-lyric-mini { font-size: .75rem !important; color: var(--text-3) !important; }
+      .player-bar .play-pause-circle {
+        width: 42px !important;
+        height: 42px !important;
+        background: var(--text) !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      .player-bar .play-pause-circle:hover { background: var(--text) !important; opacity: .8 !important; }
+      .player-bar .play-pause-circle svg { width: 17px !important; height: 17px !important; fill: #ffffff !important; }
+      .player-bar .np-controls > .skip-btn-circle {
+        width: 32px !important;
+        height: 32px !important;
+        background: transparent !important;
+        color: var(--text) !important;
+      }
+      .player-bar .np-controls > .skip-btn-circle:hover { background: transparent !important; color: var(--text) !important; opacity: .6 !important; }
+      .player-bar .ctrl-btn { color: var(--text-3) !important; }
+
+      /* ---------- 歌词页 ---------- */
+      .lyric-overlay { background: var(--bg) !important; }
+      .lyric-big-cover { border-radius: 6px !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .05) !important; }
+      .lyric-song-title { font-family: var(--font-sans) !important; font-weight: 600 !important; letter-spacing: -0.02em !important; }
+      .lyric-line.active { color: var(--text) !important; }
+
+      /* ---------- 弹窗与表单 ---------- */
+      .modal-card { background: #ffffff !important; border-radius: 8px !important; }
+      .modal-card h3 { font-family: var(--font-sans) !important; font-weight: 600 !important; letter-spacing: -0.02em !important; }
+      .btn-primary {
+        background: var(--text) !important;
+        color: #ffffff !important;
+        border-radius: 4px !important;
+      }
+      .btn-primary:hover { background: #333333 !important; }
+      .btn-secondary { border-radius: 4px !important; }
+      .form-group input { border-radius: 4px !important; background: var(--bg-sunken) !important; }
+
+      /* ---------- 移动端 ---------- */
+      @media (max-width: 720px) {
+        header { padding: 14px 12px 10px !important; }
+        .header-container { gap: 12px !important; }
+        .brand-title { font-size: 1rem !important; }
+        .market-nav { gap: 16px !important; }
+        .market-nav .tab-btn { padding: 7px 2px !important; font-size: .75rem !important; }
+        main { padding: 20px 12px 142px !important; }
+        .banner-info h2 { font-size: 1.4rem !important; }
+        .banner-card { padding-bottom: 16px !important; margin-bottom: 16px !important; }
+        .song-item { padding: 12px 2px !important; gap: 10px !important; }
+        .cover { width: 38px !important; height: 38px !important; }
+        .title { font-size: .9375rem !important; }
+        .player-bar { padding: 7px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important; }
+        .player-bar .play-pause-circle { width: 38px !important; height: 38px !important; }
+        .player-bar .play-pause-circle svg { width: 15px !important; height: 15px !important; }
+      }
+    </style>
+
 </head>
 <body>
 
@@ -2894,7 +3187,7 @@
         <div class="header-container">
             <div class="header-top">
                 <div class="brand">
-                    <div class="brand-title">OneMusic</div>
+                    <div class="brand-title"><span class="brand-base">One</span><span class="brand-accent">Music</span></div>
                 </div>
 
                 <div class="search-bar">
