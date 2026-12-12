@@ -3059,7 +3059,25 @@
         .player-bar .play-pause-circle { width: 38px !important; height: 38px !important; }
         .player-bar .play-pause-circle svg { width: 15px !important; height: 15px !important; }
       }
-    </style>
+          /* ---------- 私人推荐胶囊(每日推荐 / 私人雷达 / 私人 FM) ---------- */
+      .banner-card.is-rec { align-items: center !important; }
+      .rec-seg { display: flex; gap: 14px; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+      .rec-seg::-webkit-scrollbar { display: none; }
+      .rec-pill { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+        height: 38px; padding: 0 22px; border-radius: 999px;
+        border: 1px solid var(--border-strong); background: transparent; color: var(--text-2);
+        font: inherit; font-size: .9375rem; font-weight: 500; letter-spacing: .12em; cursor: pointer;
+        transition: color .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+      .rec-pill svg { width: 14px; height: 14px; fill: currentColor; flex-shrink: 0; }
+      .rec-pill[data-rec="fm"] { letter-spacing: .04em; }
+      .rec-pill:hover { color: var(--text); border-color: var(--text-2); background: var(--bg-hover); }
+      .rec-pill.active { color: var(--text); border-color: var(--text); font-weight: 600; box-shadow: 0 1px 6px rgba(0,0,0,.06); }
+      .rec-pill:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .rec-pill:disabled { opacity: .6; cursor: wait; }
+      @media (max-width: 640px) {
+        .rec-seg { gap: 8px; }
+        .rec-pill { height: 32px; padding: 0 14px; font-size: .8125rem; letter-spacing: .06em; }
+      }</style>
 
 </head>
 <body>
@@ -3219,16 +3237,18 @@
         <div class="banner-card">
             <div class="banner-info">
                 <h2 id="bannerTitle">私人推荐</h2>
+                <!-- 私人推荐页：三个入口胶囊替代标题 -->
+                <div class="rec-seg" id="recSeg" role="tablist" aria-label="私人推荐类型" style="display:none;">
+                    <button class="rec-pill active" data-rec="daily" role="tab" aria-selected="true" onclick="switchRecMode('daily')">每日推荐</button>
+                    <button class="rec-pill" data-rec="radar" role="tab" aria-selected="false" onclick="switchRecMode('radar')">私人雷达</button>
+                    <button class="rec-pill" data-rec="fm" id="fmBtn" role="tab" aria-selected="false" onclick="startPrivateFmNow()" title="网易云私人 FM（点一下直接播放）">
+                        <svg aria-hidden="true"><use href="#ico-radio"></use></svg>私人 FM
+                    </button>
+                </div>
             </div>
             <div class="banner-actions">
                 <button class="play-all-btn" onclick="playAllInView()">
                     <svg aria-hidden="true"><use href="#ico-play"></use></svg>全部连播
-                </button>
-
-                <!-- 私人 FM：官方 App 也是一遍播放一遍换歌，这里点一下直接开始播 -->
-                <button class="fm-btn" id="fmBtn" onclick="startPrivateFmNow()"
-                        title="网易云私人 FM（点一下直接播放）">
-                    <svg aria-hidden="true"><use href="#ico-radio"></use></svg>私人 FM
                 </button>
 
                 <div class="cloud-wrap" id="cloudWrap">
@@ -3589,7 +3609,7 @@
         }
         // 解析网关链,返回 { url, probe }:url 是 302 后的 CDN 直链(失败为 null);
         // probe 是同一请求顺带完成的码率探测(读满 32KB 后主动断开)。
-        function resolveGatewayUrl(u, timeoutMs = GATEWAY_RESOLVE_TIMEOUT_MS) {
+        function resolveGatewayUrl(u, timeoutMs = GATEWAY_RESOLVE_TIMEOUT_MS, signal = null) {
             const key = gatewayKey(u);
             const hit = getCachedCdnEntry(key);
             if (hit) return Promise.resolve(hit);
@@ -3597,6 +3617,7 @@
             let probeP = null;
             const task = new Promise(done => {
                 probeP = probeStreamBitrate(u, timeoutMs, {
+                    signal,
                     onResponse: fin => {
                         if (fin && isNeteaseCdnUrl(fin)) {
                             const entry = { url: normalizeStreamUrl(fin), at: Date.now(), probe: probeP };
@@ -3607,7 +3628,12 @@
                         }
                     }
                 });
-                probeP.then(() => done({ url: null, probe: probeP }), () => done({ url: null, probe: probeP }));
+                // 被中止的预热:探测结果不完整,不能留在缓存里冒充有效探测
+                const settle = () => {
+                    if (signal && signal.aborted) dropCachedCdnUrl(key);
+                    done({ url: null, probe: probeP });
+                };
+                probeP.then(settle, settle);
             });
             resolvingGateway.set(key, task);
             task.then(() => resolvingGateway.delete(key));
@@ -3619,8 +3645,48 @@
             return id == null ? null : metingNeteaseUrlById(id);
         }
         // 预解析:串行进行,避免和用户马上发起的播放抢带宽;用户点到正在预解析的歌会直接复用同一请求
+        // 2026-12-11 实测:并发是首播失败的主因(见 verifyAndPlayStream v4 注释)。
+        // 播放进行期间预热整体让路,但「推迟」而不是「丢弃」:
+        //   直接 return 会让下一首永远进不了预热,切歌又退回冷启动(实测切歌从秒播退化到 7s+)。
+        //   现在把待预热的歌攒在 pendingWarm 里,播放一结束就补上。
         let warmQueue = Promise.resolve();
-        function prefetchSongs(songs, count = 3) {
+        let playbackInFlight = 0;
+        let pendingWarm = null;      // 播放期间被推迟的预热请求
+        // 2026-12-12:锁只能挡住新预热,挡不住已在飞的那一路 —— 首播开始时主动中止它,稍后补回。
+        let warmInFlight = null;     // { key, song, ctl }
+        function deferWarm(list) {
+            list = (list || []).filter(Boolean);
+            if (!list.length) return;
+            const rest = (pendingWarm || []).filter(s => !list.includes(s));
+            pendingWarm = list.concat(rest).slice(0, 3);
+        }
+        function runWarm(s, u) {
+            const key = gatewayKey(u);
+            // 排队期间用户开始播放:不发,推迟
+            if (playbackInFlight > 0 && !(s && s.__forceWarm)) { warmAttemptAt.delete(key); deferWarm([s]); return; }
+            if (s) delete s.__forceWarm;
+            if (getCachedCdnEntry(key) || resolvingGateway.has(key)) return;
+            const ctl = new AbortController();
+            warmInFlight = { key, song: s, ctl };
+            return resolveGatewayUrl(u, GATEWAY_RESOLVE_TIMEOUT_MS, ctl.signal)
+                .finally(() => { if (warmInFlight && warmInFlight.ctl === ctl) warmInFlight = null; });
+        }
+        // 首播开始:中止与本次无关的在飞预热(正好是要播的这首则保留,直接复用)
+        function abortWarmFor(playUrl) {
+            const w = warmInFlight;
+            if (!w) return;
+            if (isMetingGatewayUrl(playUrl) && gatewayKey(playUrl) === w.key) return;
+            warmInFlight = null;
+            warmAttemptAt.delete(w.key);
+            deferWarm([w.song]);
+            try { w.ctl.abort(); } catch (e) {}
+        }
+        function prefetchSongs(songs, count = 3, force = false) {
+            if (playbackInFlight > 0 && !force) {
+                // 播放中:带宽全留给 <audio>,先记下来,等播放结束再补
+                deferWarm((songs || []).slice(0, count));
+                return;
+            }
             const now = Date.now();
             let n = 0;
             for (const s of (songs || [])) {
@@ -3632,20 +3698,66 @@
                 if (getCachedCdnEntry(key) || resolvingGateway.has(key)) continue;
                 if (now - (warmAttemptAt.get(key) || 0) < 30000) continue;
                 warmAttemptAt.set(key, now);
-                warmQueue = warmQueue.then(() => resolveGatewayUrl(u)).catch(() => {});
+                if (force && s) s.__forceWarm = true;
+                warmQueue = warmQueue.then(() => runWarm(s, u)).catch(() => {});
             }
         }
         // 歌单出现 / 鼠标移入 / 窗口获得焦点:预解析列表前 3 首
         function warmPlaybackPath(list) {
             prefetchSongs(list, 3);
         }
-        // 当前歌起播后 3s,预解析队列下一首(随机、单曲循环模式下一首不确定,跳过)
+        // 预解析队列下一首(随机、单曲循环模式下一首不确定,跳过)
+        // 2026-12-11:原来延迟 3s 起预热,但探测后置后播放链要 6s 左右才返回,
+        // 3s 时预热请求会被播放锁挡掉(实测下一首缓存命中率 0,切歌退回冷启动 7s+)。
+        // 改为:预热请求在播放结束时统一补发(见 markPlaybackEnd),这里只负责登记。
+        // 2026-12-12 v6:起播成功即预热下一首(只 1 路),不再等整条播放链和锁释放。
         function prefetchNextInQueue() {
             try {
                 if (isShuffleMode || playMode === 'single' || !playingQueue.length) return;
                 const next = playingQueue[(playingIndex + 1) % playingQueue.length];
-                setTimeout(() => prefetchSongs([next], 1), 3000);
+                prefetchSongs([next], 1, true);
             } catch (e) {}
+        }
+        // 播放链在飞期间加锁:让预热队列整体让路,等起播完成再恢复。
+        // 锁释放时把播放期间攒下的预热请求补上,保证下一首仍然秒播。
+        function markPlaybackStart() { playbackInFlight++; }
+        function markPlaybackEnd() {
+            playbackInFlight = Math.max(0, playbackInFlight - 1);
+            if (playbackInFlight === 0 && pendingWarm) {
+                const list = pendingWarm;
+                pendingWarm = null;
+                try { prefetchSongs(list, list.length); } catch (e) {}
+            }
+        }
+        // 起播后继续压住预热,直到 canplaythrough 或该时长
+        const PLAYBACK_LOCK_HOLD_MS = 1200;
+        const DEFERRED_PROBE_DELAY_MS = 5000;
+        // 只有这些探测结果算「确定不达标」,才允许撤掉已出声的播放
+        const BITRATE_HARD_FAIL_REASONS = new Set(['low_bitrate', 'unknown_bitrate', 'flac_no_size', 'flac_no_streaminfo']);
+        function releasePlaybackLockAfterBuffer() {
+            let done = false;
+            const rel = () => {
+                if (done) return;
+                done = true;
+                clearTimeout(t);
+                audio.removeEventListener('canplaythrough', rel);
+                markPlaybackEnd();
+            };
+            const t = setTimeout(rel, PLAYBACK_LOCK_HOLD_MS);
+            audio.addEventListener('canplaythrough', rel);
+            if (audio.readyState >= 4) rel();
+        }
+        // 探测偶发失败:先放行,起播稳定后后台补测一次;确定不达标才停播换歌
+        function scheduleDeferredProbe(playUrl, srcUrl, token) {
+            setTimeout(async () => {
+                if (token !== activePlayToken) return;
+                const p = await probeStreamBitrate(playUrl !== srcUrl ? playUrl : withCacheBuster(srcUrl, 1));
+                if (token !== activePlayToken || !p || p.ok || !BITRATE_HARD_FAIL_REASONS.has(p.reason)) return;
+                if (playUrl !== srcUrl) dropCachedCdnUrl(srcUrl);
+                try { audio.pause(); audio.removeAttribute('src'); setPlayButtonVisual(false); } catch (e) {}
+                npStatus.innerText = p.reason === 'low_bitrate' ? `音质不达标(${p.bitrate || '?'}k),换下一首` : '音质无法确认,换下一首';
+                setTimeout(() => { if (token === activePlayToken) nextSong(false); }, 1200);
+            }, DEFERRED_PROBE_DELAY_MS);
         }
         /* ================= GD Studio(仅搜索用) =================
            2026-11-10 采集链实测:GD 实际可播 9/30(search 超时为主),未进前三,已从播放采集链砍除。
@@ -5606,6 +5718,62 @@
             }
         }
 
+        /* ================= 私人雷达(2026-12-12) =================
+           网易云「私人雷达」是官方歌单(id 3136952023)，带登录 Cookie 读取时按账号返回每日 20 首。 */
+        const NETEASE_RADAR_PLAYLIST_ID = 3136952023;
+        const REC_MODE_KEY = 'om_private_rec_mode';
+        let recMode = (localStorage.getItem(REC_MODE_KEY) === 'radar') ? 'radar' : 'daily';
+        let radarReqSeq = 0;
+        function setRecPill(mode) {
+            document.querySelectorAll('#recSeg .rec-pill').forEach(b => {
+                const on = b.dataset.rec === mode;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+        }
+        function switchRecMode(mode) {
+            if (mode !== 'daily' && mode !== 'radar') return;
+            recMode = mode;
+            try { localStorage.setItem(REC_MODE_KEY, mode); } catch (e) {}
+            setRecPill(mode);
+            if (currentTab !== 'private') { switchTab('private'); return; }
+            if (mode === 'radar') loadNeteasePrivateRadar();
+            else loadNeteaseDailyRecommendation();
+        }
+        async function loadNeteasePrivateRadar() {
+            const cookie = localStorage.getItem(PRIVATE_NETEASE_COOKIE_KEY);
+            if (!cookie) {
+                setPrivateMessage('网易云尚未登录。请先扫码登录后使用私人雷达。');
+                songListEl.innerHTML = `<div style="text-align:center;padding:28px;color:var(--text-secondary);">请先登录网易云音乐，再读取私人雷达。</div>`;
+                return;
+            }
+            const seq = ++radarReqSeq;
+            songListEl.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-secondary);">正在读取网易云私人雷达…</div>`;
+            setPrivateMessage('请求网易云当前账号的私人雷达…');
+            try {
+                const payload = await privateFetchJSON(privateApiUrl('netease', '/playlist/track/all',
+                    { id: NETEASE_RADAR_PLAYLIST_ID, limit: 20, offset: 0, cookie, timestamp: Date.now() }), {}, 9500);
+                // 用户已切走：丢弃过期结果
+                if (seq !== radarReqSeq || currentTab !== 'private' || recMode !== 'radar') return;
+                const code = Number(payload?.code ?? payload?.data?.code ?? 200);
+                if (code === 301 || code === 401) throw new Error('登录态已失效，请重新扫码。');
+                const tracks = extractNeteasePrivateTracks(payload);
+                if (!tracks.length) throw new Error(payload?.message || payload?.msg || '私人雷达接口没有返回歌曲；当前实例可能不支持该接口。');
+                viewList = tracks.slice(0, 20).map(item => mapNeteasePrivateTrack(item, '私人雷达', 'netease_radar'))
+                    .filter(song => song.title && song.artist);
+                if (!viewList.length) throw new Error('私人雷达返回了数据，但没识别到有效歌曲。');
+                renderList(); setPrivateMessage('');
+                warmPlaybackPath(viewList);
+            } catch (error) {
+                if (seq !== radarReqSeq) return;
+                console.warn('[OneMusic] 网易云私人雷达读取失败', error);
+                songListEl.innerHTML = `<div style="text-align:center;padding:30px 18px;color:var(--fav-red);line-height:1.8;">网易云私人雷达读取失败：${escapePrivateText(error.message || String(error))}</div>`;
+                setPrivateMessage(error.message || '私人雷达读取失败', true);
+                if (/登录态已失效/.test(error.message || '')) markNeteaseAuthSuspect(error.message || '鉴权未通过', getPrivateApiBase('netease'));
+                refreshPrivateStatus();
+            }
+        }
+
         /* 点「私人 FM」直接播放：不要求用户先切到私人推荐页。
            网易云 FM 一次返回约 3 首，播到批末由 nextSong 自动续下一批。 */
         async function startPrivateFmNow() {
@@ -5616,6 +5784,7 @@
                 switchTab('fav');
                 return;
             }
+            if (currentTab === 'private') { recMode = 'fm'; setRecPill('fm'); }
             if (btn) { btn.disabled = true; }
             try {
                 await loadNeteasePersonalFM({ autoplay: true, preserveTab: true });
@@ -5717,7 +5886,11 @@
             document.getElementById('cloudWrap').style.display = isFav ? 'inline-block' : 'none';
             // 私人 FM 只在「私人推荐」页出现（收藏页不重复提供入口）
             const fmBtnEl = document.getElementById('fmBtn');
-            if (fmBtnEl) fmBtnEl.style.display = isPrivate ? 'inline-flex' : 'none';
+            if (fmBtnEl) fmBtnEl.style.display = 'inline-flex';
+            // 私人推荐页：隐藏标题，换成「每日推荐 / 私人雷达 / 私人 FM」胶囊
+            document.getElementById('bannerTitle').style.display = isPrivate ? 'none' : '';
+            document.getElementById('recSeg').style.display = isPrivate ? 'flex' : 'none';
+            document.querySelector('.banner-card').classList.toggle('is-rec', isPrivate);
             // 网易云账号设置在「收藏」页展示；私人推荐页只保留推荐列表本身
             document.getElementById('privateRecPanel').classList.toggle('is-visible', isFav);
 
@@ -5740,8 +5913,11 @@
                 renderList();
                 refreshPrivateStatus();
                 const savedCookie = localStorage.getItem(PRIVATE_NETEASE_COOKIE_KEY);
+                if (recMode === 'fm') recMode = 'daily';
+                setRecPill(recMode);
                 if (savedCookie) {
-                    loadNeteaseDailyRecommendation({ silent: true });
+                    if (recMode === 'radar') loadNeteasePrivateRadar();
+                    else loadNeteaseDailyRecommendation({ silent: true });
                 } else {
                     songListEl.innerHTML = '';
                 }
@@ -6854,6 +7030,11 @@
             if (!url) return { ok: false, reason: 'empty', bitrate: null };
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), timeoutMs);
+            // 外部中止(预热让路给首播)
+            if (opts.signal) {
+                if (opts.signal.aborted) controller.abort();
+                else opts.signal.addEventListener('abort', () => controller.abort(), { once: true });
+            }
             try {
                 // 用 Range 只取前 32KB：避免为了判断码率而拉整首歌。
                 // 服务端不支持 Range 时会返回 200 全量，此时靠读到目标字节后主动 cancel 收手。
@@ -6974,7 +7155,9 @@
                     await new Promise(r => setTimeout(r, 500 * i));
                     if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
                 }
-                last = await verifyAndPlayStream(withCacheBuster(url, i), token, timeoutMs + i * 2000);
+                // v6:同一首的解析还在飞就复用那一路,不加防缓存参数另开冷请求
+                const inFlight = isMetingGatewayUrl(url) && resolvingGateway.has(gatewayKey(url));
+                last = await verifyAndPlayStream(inFlight ? url : withCacheBuster(url, i), token, timeoutMs + i * 2000);
                 if (last.ok || last.reason === 'cancelled' || !isTransientFailure(last.reason)) break;
                 if (last.reason === 'timeout' && i >= 1) break;
             }
@@ -6993,28 +7176,42 @@
             url = normalizeStreamUrl(url);
             if (isExpiredNeteaseCdnUrl(url)) return { ok: false, reason: 'expired' };
 
-            // 网关链:若已命中预热缓存的 CDN 直链,沿用旧逻辑直连秒播。
-            // 首播提速 v3(修正"首播很慢但切歌秒播"):未命中缓存时不再 await 解析完成才起播——
-            // 旧逻辑让 <audio> 干等一整轮网关解析请求(建连 + CDN 冷启动回源,实测 2~8s)才开始加载,
-            // 这正是"首播困难"的根因:解析和播放本可并行,却被串成了"先解析、再播放"。
-            // 现在改为:<audio> 直接播网关链(浏览器自动跟随302),解析/探测转入后台并行执行,
-            // 只用于回填 CDN 缓存(供下次秒播)与码率闸门,不再阻塞起播。
+            // 播放链在飞:预热队列整体让路,避免和 <audio> 抢带宽(首播失败主因)。
+            markPlaybackStart();
+            try {
+            // 网关链:若已命中预热缓存的 CDN 直链,直接播直链(切歌秒播)。
+            // 首播提速 v4(2026-12-11 实测重做):根因不是"串行",而是"并发"。
+            //   v3 以为解析和播放可以并行,于是同一次首播同时发出三路请求:
+            //   <audio> 媒体请求 + resolveGatewayUrl 探测 + 独立 probeStreamBitrate 探测。
+            //   实测(15 首真实歌曲 × 浏览器冷连接):三路并发时探测 14/15 次 12s 超时,
+            //   canplay 中位数 5.5s;压成单路 fetch 后超时 0/15。
+            //   线路本身完全健康(网关 0.2~0.7s、CDN 首字节 0.3s),是并发自己把首播掐死的。
+            // 现在:<audio> 独占带宽起播,探测整体后置到起播成功之后。
+            //   实测 canplay 中位数 5.5s → 0.9s,探测超时 14/15 → 0/15。
+            // 首播提速 v5(2026-12-12):首播与切歌走同一条路径。
+            //   v4 首播让 <audio> 播网关链,起播后再另发一路网关请求探测:网关每次 302 到不同主机/签名,
+            //   探测用不上 <audio> 的缓存,还和仍在缓冲的 <audio> 抢带宽;探测超时又把已出声的歌掐掉。
+            //   现在先解析网关(0.2~0.7s),拿到 CDN 直链后与切歌一样用匿名 <audio> 播直链,
+            //   码率探测就是解析那一路请求本身,不再发第二路。
+            abortWarmFor(url);
+            var holdLock = false;
             let playUrl = url;
-            let probeTask;
+            let entry = null;
             if (isMetingGatewayUrl(url)) {
-                const cachedEntry = getCachedCdnEntry(url);
-                if (cachedEntry && cachedEntry.url) {
-                    playUrl = cachedEntry.url;
-                    probeTask = Promise.resolve(cachedEntry.probe).then(pr =>
-                        (pr && (pr.ok || !isTransientFailure(pr.reason))) ? pr : probeStreamBitrate(playUrl));
-                } else {
-                    resolveGatewayUrl(url).catch(() => {}); // 后台预热缓存,不等待其完成
-                    playUrl = url;
-                    probeTask = probeStreamBitrate(url);
+                entry = getCachedCdnEntry(url);
+                if (!entry) {
+                    // v6:一直等同一路解析到 15s 上限,中途不让 <audio> 另起网关链(否则同一首冷歌两路并发)。
+                    const t0 = Date.now();
+                    const slow = setInterval(() => {
+                        if (token === activePlayToken) npStatus.innerText = `音源首次加载较慢，继续等待… ${Math.round((Date.now() - t0) / 1000)}s`;
+                    }, 3000);
+                    try { entry = await resolveGatewayUrl(url); } finally { clearInterval(slow); }
+                    if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
                 }
-            } else {
-                probeTask = probeStreamBitrate(url);
-            }            // 第一步：可播性
+                if (entry && entry.url) playUrl = entry.url;
+            }
+
+            // 第一步：可播性（此时不发起任何探测请求）
             const playResult = await playStreamOnAudioElement(playUrl, token, timeoutMs, {
                 anonymous: playUrl !== url,
                 maxWaitMs: playUrl !== url ? AUDIO_MAX_WAIT_DIRECT_MS : timeoutMs + AUDIO_PROGRESS_GRACE_MS,
@@ -7024,17 +7221,31 @@
                 if (playUrl !== url) dropCachedCdnUrl(url);
                 return playResult;
             }
+            // v6:已出声,立刻预热下一首(与等码率结果并行,只 1 路)
+            prefetchNextInQueue();
 
-            // 第二步：码率闸门（与加载并行，此时通常已出结果）
-            let probe = await probeTask;
+            // 第二步：码率闸门——起播之后再探测。
+            // 此时开头数据已在浏览器缓存里,且不再和 <audio> 抢带宽,探测通常几百毫秒完成。
+            // 网关链走 resolveGatewayUrl:同一路请求顺带把 302 后的 CDN 直链回填进缓存(供下次秒播),
+            // 不再额外发第二路请求。注意 entry.probe 是 Promise 本身,需要 await 一次拿到结果。
+            let probe = null;
+            if (entry && entry.probe) {
+                probe = await entry.probe;
+            } else if (isMetingGatewayUrl(url)) {
+                const e2 = getCachedCdnEntry(url) || await resolveGatewayUrl(url);
+                probe = e2 && e2.probe ? await e2.probe : null;
+            } else {
+                probe = await probeStreamBitrate(playUrl);
+            }
+            // 探测结果可能为空(请求未返回有效结构),按偶发失败处理,不要让下面读 .ok 时抛错。
+            if (!probe || typeof probe !== 'object') probe = { ok: false, reason: 'probe_error', bitrate: null };
             if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
             // 已能播、只是探测请求偶发失败(超时/网络):只重试探测,不停播放、不判整条链失败。
             // 以前这里直接 pause + 返回失败,一次抖动就把正常在播的歌掐掉。
-            for (let i = 1; i <= 2 && !probe.ok && (probe.reason === 'probe_timeout' || probe.reason === 'probe_error'); i++) {
-                await new Promise(r => setTimeout(r, 400 * i));
-                if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
-                probe = await probeStreamBitrate(playUrl !== url ? playUrl : withCacheBuster(url, i));
-                if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
+            // v5:只有确定不达标才撤播;超时/网络/状态码异常一律放行,起播稳定后后台补测。
+            if (!probe.ok && !BITRATE_HARD_FAIL_REASONS.has(probe.reason)) {
+                scheduleDeferredProbe(playUrl, url, token);
+                probe = { ok: true, reason: 'deferred', bitrate: null };
             }
             if (!probe.ok) {
                 if (playUrl !== url) dropCachedCdnUrl(url);
@@ -7049,8 +7260,13 @@
 
             playResult.bitrate = probe.bitrate;
             activePlayUrl = playUrl;
-            prefetchNextInQueue();
+            holdLock = true;
             return playResult;
+            } finally {
+                // 起播成功:等缓冲稳定再放开预热;失败/取消:立即放开
+                if (holdLock) releasePlaybackLockAfterBuffer();
+                else markPlaybackEnd();
+            }
         }
 
         function playStreamOnAudioElement(url, token, timeoutMs = 6000, opts = {}) {
