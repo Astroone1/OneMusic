@@ -3060,7 +3060,10 @@
         .player-bar .play-pause-circle svg { width: 15px !important; height: 15px !important; }
       }
           /* ---------- 私人推荐胶囊(每日推荐 / 私人雷达 / 私人 FM) ---------- */
-      .banner-card.is-rec { align-items: center !important; }
+      .banner-card.is-rec { align-items: center !important; flex-wrap: nowrap !important; gap: 10px !important; }
+      /* 私人推荐页:胶囊靠左,操作区贴右;操作区不再被手机断点限宽 */
+      .banner-card.is-rec .banner-info { flex: 1 1 auto; min-width: 0; }
+      .banner-card.is-rec .banner-actions { flex: 0 0 auto; margin-left: auto; max-width: none !important; flex-wrap: nowrap; justify-content: flex-end; }
       .rec-seg { display: flex; gap: 14px; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; }
       .rec-seg::-webkit-scrollbar { display: none; }
       .rec-pill { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
@@ -3077,6 +3080,33 @@
       @media (max-width: 640px) {
         .rec-seg { gap: 8px; }
         .rec-pill { height: 32px; padding: 0 14px; font-size: .8125rem; letter-spacing: .06em; }
+      }
+      /* 手机端特调:胶囊与「全部连播」同排,后者缩成 ▶ 圆形按钮 */
+      @media (max-width: 720px) {
+        .banner-card.is-rec { padding-bottom: 14px !important; margin-bottom: 14px !important; gap: 8px !important; }
+        .banner-card.is-rec .rec-seg { gap: 7px; }
+        .banner-card.is-rec .rec-pill { height: 31px; padding: 0 13px; font-size: .78rem; letter-spacing: .04em; }
+        .banner-card.is-rec .rec-pill svg { width: 12px; height: 12px; }
+        .banner-card.is-rec .play-all-btn {
+          width: 31px; height: 31px; min-width: 31px; padding: 0 !important;
+          border-radius: 999px !important; gap: 0; overflow: hidden;
+          font-size: 0 !important; letter-spacing: 0;
+          justify-content: center;
+        }
+        .banner-card.is-rec .play-all-btn svg { width: 11px !important; height: 11px !important; margin-left: 1px; }
+      }
+      /* 手机端:抬头操作区整体靠右(收藏页的「全部连播 / 云同步」不再悬在中间) */
+      @media (max-width: 720px) {
+        .banner-card:not(.is-rec) { flex-wrap: nowrap !important; gap: 10px !important; }
+        .banner-card:not(.is-rec) .banner-info { flex: 1 1 auto; min-width: 0; }
+        .banner-card:not(.is-rec) .banner-actions {
+          flex: 0 0 auto; margin-left: auto; max-width: none !important;
+          flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 8px !important;
+        }
+      }
+      @media (max-width: 400px) {
+        .banner-card.is-rec .rec-pill { padding: 0 10px; font-size: .74rem; }
+        .banner-card.is-rec .rec-seg { gap: 5px; }
       }</style>
 
 </head>
