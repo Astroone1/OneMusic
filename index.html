@@ -1630,8 +1630,6 @@
 
       .player-bar .player-main { align-items: center; }
 
-      .player-bar .player-main { align-items: center; }
-
       /* 播放栏不加自己的底色：与页面同色，只留一条分隔线。
          因为是浅底，按键图形改用深色；按键本身仍是纯透明（无填充、无毛玻璃）。 */
       .player-bar {
@@ -3517,7 +3515,8 @@
     </div>
 
     <!-- 单一原生 <audio> 内核：彻底保障手机切后台、看其他非音源 APP、锁屏时 100% 持续连播不断流 -->
-    <audio id="audio" preload="metadata" playsinline></audio>
+    <!-- 首播必须尽早拉取媒体数据；校验仍由 JS 控制，避免 metadata-only 在冷 CDN 上延迟起播。 -->
+    <audio id="audio" preload="auto" playsinline></audio>
 
     <script>
         // 实测可用端点，按可靠性排序（2026-10 复测）。
@@ -3557,9 +3556,9 @@
         // 码率探测只需读开头几十 KB 就能找到 MP3 帧头。
         // 实测：上游首字节延迟波动极大（node 侧 0.5s，浏览器侧 2.2s~15.9s 都有），
         // 所以超时必须放宽，否则会把「慢但合格」的源误判成失败。
-        const BITRATE_PROBE_BYTES = 32 * 1024;
-        // 探测与 <audio> 加载改为并行（见 verifyAndPlayStream），不再串在播放之后，上限从 20s 收紧到 12s。
-        const BITRATE_PROBE_TIMEOUT_MS = 12000;
+        const BITRATE_PROBE_BYTES = 8 * 1024;
+        // 码率探测仅用于后台质量判定，不得阻塞首播。
+        const BITRATE_PROBE_TIMEOUT_MS = 6000;
 
         /* ---------- 直链规整（2026-11-23 实测） ----------
            1) 实例 /song/url 返回的是 http://mXXX.music.126.net 直链。页面以 https 打开时，
@@ -3610,11 +3609,11 @@
         //   ② 解析给足 15s,中途不再另起一路;解析时顺带读开头 32KB 完成码率探测,不重复请求;
         //   ③ 歌单前几首、队列下一首提前解析,让 CDN 边缘先回源,真正点播时直接走热缓存;
         //   ④ <audio> 在持续收数据时超时自动宽限一次,不掐掉慢但正常的加载。
-        const GATEWAY_RESOLVE_TIMEOUT_MS = 15000;
+        const GATEWAY_RESOLVE_TIMEOUT_MS = 9000;
         const RESOLVED_CDN_TTL_MS = 12 * 60 * 1000;
         const AUDIO_PROGRESS_GRACE_MS = 6000;
         // 已解析出 CDN 直链时 <audio> 的硬等待上限(只要没报错就一直等到这里)
-        const AUDIO_MAX_WAIT_DIRECT_MS = 22000;
+        const AUDIO_MAX_WAIT_DIRECT_MS = 12000;
         // 当前 <audio> 实际在播的地址(可能是网关解析出的 CDN 直链,20 分钟后签名过期)
         let activePlayUrl = null;
         const resolvedCdnCache = new Map();   // 网关链(去掉防缓存参数) -> { url, at, probe }
@@ -3723,10 +3722,10 @@
                 if (n >= count) break;
                 const u = songGatewayUrl(s);
                 if (!u) continue;
-                n++;
                 const key = gatewayKey(u);
                 if (getCachedCdnEntry(key) || resolvingGateway.has(key)) continue;
                 if (now - (warmAttemptAt.get(key) || 0) < 30000) continue;
+                n++;
                 warmAttemptAt.set(key, now);
                 if (force && s) s.__forceWarm = true;
                 warmQueue = warmQueue.then(() => runWarm(s, u)).catch(() => {});
@@ -7194,13 +7193,7 @@
             return last;
         }
 
-        // 校验一条音源并播放。两步，顺序很关键：
-        //   1) 先用 <audio> 验证「能不能播」（快，且能在 6s 内判死链）
-        //   2) 通过后再做码率闸门。此时浏览器已缓存开头数据，探测通常几十毫秒完成，
-        //      不会像「先探测」那样把首字节延迟（实测最高 15.9s）扛在播放链路上。
-        // 码率不达标会撤销已开始的播放，继续尝试下一个候选。
-        // 2026-11-23 调整:探测与 <audio> 加载并行发起,总耗时从「起播 + 探测」降为二者取大;
-        // 起播失败时直接放弃探测结果,不再白等。
+        // 校验一条音源并播放：先让 <audio> 尽快拿到元数据并出声，质量探测在后台进行。
         async function verifyAndPlayStream(url, token, timeoutMs = 8000) {
             if (!url) return { ok: false, reason: 'empty' };
             url = normalizeStreamUrl(url);
@@ -7218,11 +7211,7 @@
             //   线路本身完全健康(网关 0.2~0.7s、CDN 首字节 0.3s),是并发自己把首播掐死的。
             // 现在:<audio> 独占带宽起播,探测整体后置到起播成功之后。
             //   实测 canplay 中位数 5.5s → 0.9s,探测超时 14/15 → 0/15。
-            // 首播提速 v5(2026-12-12):首播与切歌走同一条路径。
-            //   v4 首播让 <audio> 播网关链,起播后再另发一路网关请求探测:网关每次 302 到不同主机/签名,
-            //   探测用不上 <audio> 的缓存,还和仍在缓冲的 <audio> 抢带宽;探测超时又把已出声的歌掐掉。
-            //   现在先解析网关(0.2~0.7s),拿到 CDN 直链后与切歌一样用匿名 <audio> 播直链,
-            //   码率探测就是解析那一路请求本身,不再发第二路。
+            // 网关只负责尽快解析出最终 CDN 地址；码率探测不再阻塞首播。
             abortWarmFor(url);
             var holdLock = false;
             let playUrl = url;
@@ -7254,41 +7243,23 @@
             // v6:已出声,立刻预热下一首(与等码率结果并行,只 1 路)
             prefetchNextInQueue();
 
-            // 第二步：码率闸门——起播之后再探测。
-            // 此时开头数据已在浏览器缓存里,且不再和 <audio> 抢带宽,探测通常几百毫秒完成。
-            // 网关链走 resolveGatewayUrl:同一路请求顺带把 302 后的 CDN 直链回填进缓存(供下次秒播),
-            // 不再额外发第二路请求。注意 entry.probe 是 Promise 本身,需要 await 一次拿到结果。
-            let probe = null;
-            if (entry && entry.probe) {
-                probe = await entry.probe;
-            } else if (isMetingGatewayUrl(url)) {
-                const e2 = getCachedCdnEntry(url) || await resolveGatewayUrl(url);
-                probe = e2 && e2.probe ? await e2.probe : null;
-            } else {
-                probe = await probeStreamBitrate(playUrl);
-            }
-            // 探测结果可能为空(请求未返回有效结构),按偶发失败处理,不要让下面读 .ok 时抛错。
-            if (!probe || typeof probe !== 'object') probe = { ok: false, reason: 'probe_error', bitrate: null };
+            // 起播成功后立即返回，码率探测放到后台，不能再卡住首播。
+            // 旧实现这里 await entry.probe，会把冷 CDN 的首字节等待重复叠加到首播链路。
+            // 只有后台明确确认低码率时才停止播放，超时/网络错误一律保留当前音源。
             if (token !== activePlayToken) return { ok: false, reason: 'cancelled' };
-            // 已能播、只是探测请求偶发失败(超时/网络):只重试探测,不停播放、不判整条链失败。
-            // 以前这里直接 pause + 返回失败,一次抖动就把正常在播的歌掐掉。
-            // v5:只有确定不达标才撤播;超时/网络/状态码异常一律放行,起播稳定后后台补测。
-            if (!probe.ok && !BITRATE_HARD_FAIL_REASONS.has(probe.reason)) {
-                scheduleDeferredProbe(playUrl, url, token);
-                probe = { ok: true, reason: 'deferred', bitrate: null };
-            }
-            if (!probe.ok) {
+            const deferredProbe = entry && entry.probe
+                ? entry.probe
+                : probeStreamBitrate(playUrl);
+            Promise.resolve(deferredProbe).then(probe => {
+                if (token !== activePlayToken || !probe || probe.ok) return;
+                if (!BITRATE_HARD_FAIL_REASONS.has(probe.reason)) return;
                 if (playUrl !== url) dropCachedCdnUrl(url);
-                // 音质不达标：停掉刚起的播放，交给上层换下一条候选
-                try {
-                    audio.pause();
-                    audio.removeAttribute('src');
-                    setPlayButtonVisual(false);
-                } catch (e) {}
-                return { ok: false, reason: probe.reason, bitrate: probe.bitrate };
-            }
-
-            playResult.bitrate = probe.bitrate;
+                try { audio.pause(); audio.removeAttribute('src'); setPlayButtonVisual(false); } catch (e) {}
+                npStatus.innerText = probe.reason === 'low_bitrate'
+                    ? `音质不达标(${probe.bitrate || '?'}k),换下一首`
+                    : '音质无法确认,换下一首';
+                setTimeout(() => { if (token === activePlayToken) nextSong(false); }, 1200);
+            }).catch(() => {});
             activePlayUrl = playUrl;
             holdLock = true;
             return playResult;
@@ -7531,17 +7502,6 @@
             return `${m}:${s}`;
         }
 
-        // 把探测结果格式化成简短音质标签，用于状态行/徽章展示。
-        // MP3 显示 "320k"；FLAC 显示 "无损798k"（附位深更好辨识）。
-        function formatQualityTag(check) {
-            if (!check || !check.bitrate) return '';
-            if (check.format === 'flac') {
-                const bits = check.flac && check.flac.bitsPerSample ? `${check.flac.bitsPerSample}bit` : '';
-                return `无损${bits}·${check.bitrate}k`;
-            }
-            return `${check.bitrate}k`;
-        }
-
         audio.addEventListener('timeupdate', () => {
             if (audio.duration && audio.duration > MIN_VALID_DURATION) {
                 progressBar.value = (audio.currentTime / audio.duration) * 100;
@@ -7654,7 +7614,7 @@
         switchTab('private');
         // 首播提速:启动即预热播放链路;鼠标移到歌单、窗口重新获得焦点时再续热(20s 节流)
         warmPlaybackPath(favorites);
-        songListEl.addEventListener('pointerover', () => warmPlaybackPath(viewList.length ? viewList : favorites), { passive: true });
+        songListEl.addEventListener('pointerenter', () => warmPlaybackPath(viewList.length ? viewList : favorites), { passive: true });
         window.addEventListener('focus', () => warmPlaybackPath(viewList.length ? viewList : favorites));
     </script>
 </body>
